@@ -1,0 +1,411 @@
+{
+  "sources": {
+    "landmarks": {"data": "landmarks.geojson", "type": "geojson"},
+    "venues": {"data": "venues.geojson", "type": "geojson"}
+  },
+  "layers": [
+    {
+      "id": "landmark",
+      "type": "fill",
+      "metadata": {"foss4g2027:category": "landmarks"},
+      "source": "landmarks",
+      "minzoom": 13,
+      "filter": ["==", ["geometry-type"], "Polygon"],
+      "paint": {"fill-color": "#c133a0", "fill-opacity": 0.9}
+    },
+    {
+      "id": "landmark-outline",
+      "type": "line",
+      "metadata": {"foss4g2027:category": "landmarks"},
+      "source": "landmarks",
+      "minzoom": 13,
+      "filter": ["==", ["geometry-type"], "Polygon"],
+      "layout": {"line-cap": "round", "line-join": "round"},
+      "paint": {
+        "line-color": "#38132e",
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          13,
+          1,
+          16,
+          2.2,
+          19,
+          4
+        ]
+      }
+    },
+    {
+      "id": "landmark-label",
+      "type": "symbol",
+      "metadata": {"foss4g2027:category": "landmarks"},
+      "source": "landmarks",
+      "minzoom": 12,
+      "filter": ["==", ["geometry-type"], "Point"],
+      "layout": {
+        "icon-allow-overlap": true,
+        "icon-image": "landmark",
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.95, 16, 1.25],
+        "text-field": ["get", "name"],
+        "text-font": ["Rubik Bold", "Noto Sans Bold"],
+        "text-letter-spacing": 0.04,
+        "text-max-width": 9,
+        "text-optional": true,
+        "text-radial-offset": 1.4,
+        "text-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          12,
+          15,
+          14,
+          18,
+          18
+        ],
+        "text-transform": "uppercase",
+        "text-variable-anchor": ["top", "bottom", "left", "right"]
+      },
+      "paint": {
+        "text-color": "#38132e",
+        "text-halo-color": "#fae339",
+        "text-halo-width": 3
+      }
+    },
+    {
+      "id": "venue-talks",
+      "type": "symbol",
+      "metadata": {"foss4g2027:category": "venue-talks"},
+      "source": "venues",
+      "minzoom": 12,
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "Point"],
+        ["==", ["get", "category"], "talks"]
+      ],
+      "layout": {
+        "icon-allow-overlap": true,
+        "icon-anchor": "bottom",
+        "icon-image": "venue-talks",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          0.85,
+          14,
+          1,
+          18,
+          1.2
+        ],
+        "symbol-sort-key": 0,
+        "text-field": ["step", ["zoom"], "", 13, ["get", "name"]],
+        "text-font": ["Rubik Bold", "Noto Sans Bold"],
+        "text-justify": "auto",
+        "text-max-width": 9,
+        "text-optional": true,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 13, 12, 18, 15],
+        "text-variable-anchor-offset": [
+          "left",
+          [1.1, -1.8],
+          "right",
+          [-1.1, -1.8],
+          "top",
+          [0, 0.3]
+        ]
+      },
+      "paint": {
+        "text-color": "#c2187f",
+        "text-halo-color": "#fffefa",
+        "text-halo-width": 2
+      }
+    },
+    {
+      "id": "venue-workshop",
+      "type": "symbol",
+      "metadata": {"foss4g2027:category": "venue-workshop"},
+      "source": "venues",
+      "minzoom": 12,
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "Point"],
+        ["==", ["get", "category"], "workshop"]
+      ],
+      "layout": {
+        "icon-allow-overlap": true,
+        "icon-anchor": "bottom",
+        "icon-image": "venue-workshop",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          0.85,
+          14,
+          1,
+          18,
+          1.2
+        ],
+        "symbol-sort-key": 0,
+        "text-field": ["step", ["zoom"], "", 13, ["get", "name"]],
+        "text-font": ["Rubik Bold", "Noto Sans Bold"],
+        "text-justify": "auto",
+        "text-max-width": 9,
+        "text-optional": true,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 13, 12, 18, 15],
+        "text-variable-anchor-offset": [
+          "left",
+          [1.1, -1.8],
+          "right",
+          [-1.1, -1.8],
+          "top",
+          [0, 0.3]
+        ]
+      },
+      "paint": {
+        "text-color": "#2f6a63",
+        "text-halo-color": "#fffefa",
+        "text-halo-width": 2
+      }
+    },
+    {
+      "id": "venue-sprint",
+      "type": "symbol",
+      "metadata": {"foss4g2027:category": "venue-sprint"},
+      "source": "venues",
+      "minzoom": 12,
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "Point"],
+        ["==", ["get", "category"], "sprint"]
+      ],
+      "layout": {
+        "icon-allow-overlap": true,
+        "icon-anchor": "bottom",
+        "icon-image": "venue-sprint",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          0.85,
+          14,
+          1,
+          18,
+          1.2
+        ],
+        "symbol-sort-key": 0,
+        "text-field": ["step", ["zoom"], "", 13, ["get", "name"]],
+        "text-font": ["Rubik Bold", "Noto Sans Bold"],
+        "text-justify": "auto",
+        "text-max-width": 9,
+        "text-optional": true,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 13, 12, 18, 15],
+        "text-variable-anchor-offset": [
+          "left",
+          [1.1, -1.8],
+          "right",
+          [-1.1, -1.8],
+          "top",
+          [0, 0.3]
+        ]
+      },
+      "paint": {
+        "text-color": "#7a6200",
+        "text-halo-color": "#fffefa",
+        "text-halo-width": 2
+      }
+    },
+    {
+      "id": "venue-social",
+      "type": "symbol",
+      "metadata": {"foss4g2027:category": "venue-social"},
+      "source": "venues",
+      "minzoom": 12,
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "Point"],
+        ["==", ["get", "category"], "social"]
+      ],
+      "layout": {
+        "icon-allow-overlap": true,
+        "icon-anchor": "bottom",
+        "icon-image": "venue-social",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          0.85,
+          14,
+          1,
+          18,
+          1.2
+        ],
+        "symbol-sort-key": 0,
+        "text-field": ["step", ["zoom"], "", 13, ["get", "name"]],
+        "text-font": ["Rubik Bold", "Noto Sans Bold"],
+        "text-justify": "auto",
+        "text-max-width": 9,
+        "text-optional": true,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 13, 12, 18, 15],
+        "text-variable-anchor-offset": [
+          "left",
+          [1.1, -1.8],
+          "right",
+          [-1.1, -1.8],
+          "top",
+          [0, 0.3]
+        ]
+      },
+      "paint": {
+        "text-color": "#8a196b",
+        "text-halo-color": "#fffefa",
+        "text-halo-width": 2
+      }
+    },
+    {
+      "id": "venue-stay",
+      "type": "symbol",
+      "metadata": {"foss4g2027:category": "venue-stay"},
+      "source": "venues",
+      "minzoom": 12,
+      "filter": [
+        "all",
+        ["==", ["geometry-type"], "Point"],
+        ["==", ["get", "category"], "stay"]
+      ],
+      "layout": {
+        "icon-allow-overlap": true,
+        "icon-anchor": "bottom",
+        "icon-image": "venue-stay",
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          12,
+          0.85,
+          14,
+          1,
+          18,
+          1.2
+        ],
+        "symbol-sort-key": 0,
+        "text-field": ["step", ["zoom"], "", 13, ["get", "name"]],
+        "text-font": ["Rubik Bold", "Noto Sans Bold"],
+        "text-justify": "auto",
+        "text-max-width": 9,
+        "text-optional": true,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 13, 12, 18, 15],
+        "text-variable-anchor-offset": [
+          "left",
+          [1.1, -1.8],
+          "right",
+          [-1.1, -1.8],
+          "top",
+          [0, 0.3]
+        ]
+      },
+      "paint": {
+        "text-color": "#b43a46",
+        "text-halo-color": "#fffefa",
+        "text-halo-width": 2
+      }
+    }
+  ],
+  "categories": [
+    {
+      "group": "Venues",
+      "icon": "venue-talks",
+      "id": "venue-talks",
+      "label": "Talks"
+    },
+    {
+      "group": "Venues",
+      "icon": "venue-workshop",
+      "id": "venue-workshop",
+      "label": "Workshops"
+    },
+    {
+      "group": "Venues",
+      "icon": "venue-sprint",
+      "id": "venue-sprint",
+      "label": "Code sprint"
+    },
+    {
+      "group": "Venues",
+      "icon": "venue-social",
+      "id": "venue-social",
+      "label": "Social events"
+    },
+    {
+      "group": "Venues",
+      "icon": "venue-stay",
+      "id": "venue-stay",
+      "label": "Accommodation"
+    },
+    {
+      "group": "Around Bristol",
+      "icon": "landmark",
+      "id": "landmarks",
+      "label": "Landmarks"
+    },
+    {
+      "group": "Around Bristol",
+      "icon": "street-art",
+      "id": "art",
+      "label": "Art"
+    },
+    {
+      "group": "Around Bristol",
+      "icon": "museum",
+      "id": "sights",
+      "label": "Sights",
+      "visible": false
+    },
+    {
+      "group": "Around Bristol",
+      "icon": "restaurant",
+      "id": "food",
+      "label": "Food & drink",
+      "visible": false
+    },
+    {
+      "group": "Around Bristol",
+      "icon": "hotel",
+      "id": "stay",
+      "label": "Hotels",
+      "visible": false
+    },
+    {
+      "group": "Around Bristol",
+      "icon": "rail",
+      "id": "transport",
+      "label": "Transport",
+      "visible": false
+    }
+  ],
+  "groups": {"Around Bristol": {"open": false}, "Venues": {"open": true}},
+  "viewer": {
+    "highlight": {"zoom": 17},
+    "limits": {
+      "maxBounds": [[-2.7696, 51.3517], [-2.4557, 51.5478]],
+      "maxPitch": 60,
+      "maxZoom": 19,
+      "minZoom": 10
+    },
+    "locate": {"radiusKm": 20},
+    "panel": {"collapsedBelowWidth": 600},
+    "start": {
+      "bearing": 0,
+      "buildings3d": true,
+      "center": [-2.602219, 51.452626],
+      "pitch": 55,
+      "terrain": true,
+      "zoom": 15.5
+    },
+    "terrain": {"exaggeration": 1},
+    "title": "FOSS4G 2027 Bristol"
+  }
+}

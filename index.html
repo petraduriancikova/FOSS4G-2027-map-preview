@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FOSS4G 2027 Bristol</title>
+  <link rel="stylesheet" href="https://cdn.maptiler.com/maptiler-sdk-js/v3.11.2/maptiler-sdk.css">
+  <script src="https://cdn.maptiler.com/maptiler-sdk-js/v3.11.2/maptiler-sdk.umd.min.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: #38132e; }
+    #map { position: absolute; inset: 0; }
+    #panel {
+      position: absolute; top: 10px; left: 10px; z-index: 2;
+      background: #fffdf5; border: 2px solid #38132e; border-radius: 6px;
+      padding: 8px 10px; font-size: 13px; box-shadow: 3px 3px 0 #38132e;
+    }
+    #panel #panel-toggle {
+      all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; width: 100%; font-weight: 700; cursor: pointer;
+    }
+    #panel #panel-toggle:focus-visible { outline: 2px solid #dd1b97; outline-offset: 2px; border-radius: 3px; }
+    #panel .chev { font-size: 12px; transition: transform 0.15s; }
+    #panel.collapsed .chev { transform: rotate(-90deg); }
+    #panel-body { margin-top: 6px; }
+    #panel.collapsed #panel-body { display: none; }
+    #panel #locmsg, #panel #idmsg { margin: 4px 0 0; }
+    #panel button {
+      font: inherit; color: inherit; background: #fae339; border: 1.5px solid #38132e;
+      border-radius: 4px; padding: 3px 8px; margin: 2px 2px 2px 0; cursor: pointer;
+    }
+    #panel button[aria-pressed="false"] { background: #fffdf5; }
+    #panel { max-height: calc(100% - 40px); overflow-y: auto; max-width: 15em; }
+    @media (max-width: 600px) { /* phones: leave room for the map controls on the right and the attribution below */
+      #panel { left: 8px; top: 8px; max-width: calc(100vw - 72px); max-height: calc(100% - 70px); }
+    }
+    #cats { margin-top: 6px; padding-top: 6px; border-top: 1.5px dashed #38132e; }
+    #cats button { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
+    #cats img { width: 20px; height: 20px; flex: none; }
+    #cats button[aria-pressed="false"] img { filter: grayscale(1); opacity: 0.5; }
+    #cats details + details { margin-top: 4px; }
+    #cats summary {
+      font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
+      cursor: pointer; padding: 3px 0; list-style: none; display: flex; align-items: center; gap: 6px;
+    }
+    #cats summary::-webkit-details-marker { display: none; }
+    #cats summary::before { content: "▸"; font-size: 11px; transition: transform 0.15s; }
+    #cats details[open] > summary::before { transform: rotate(90deg); }
+    #cats summary .count { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 0.7; }
+    #panel #locate { display: block; width: 100%; margin: 0 0 6px; font-weight: 600; text-align: left; }
+    #locmsg, #idmsg { font-size: 12px; color: #8a196b; margin: -2px 0 6px; max-width: 14em; }
+    #locmsg:empty, #idmsg:empty { display: none; }
+    .venue-popup b { display: block; font-size: 14px; }
+    .venue-popup .meta { color: #8a196b; font-weight: 600; margin: 2px 0 4px; }
+    .venue-popup p { margin: 4px 0 0; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="panel">
+    <button id="panel-toggle" aria-expanded="true" aria-controls="panel-body" title="Show / hide the menu">
+      <span id="panel-title">FOSS4G 2027 Bristol</span><span class="chev" aria-hidden="true">▾</span>
+    </button>
+    <!-- messages stay visible when the menu is folded -->
+    <div id="locmsg" role="status"></div>
+    <div id="idmsg" role="status"></div>
+    <div id="panel-body">
+      <button id="locate" aria-pressed="false" title="Show where you are (uses your browser's location)">📍 My location</button>
+      <button id="terrain" aria-pressed="false" title="3D terrain + hillshade">Terrain</button>
+      <button id="b3d" aria-pressed="true">3D</button>
+      <div id="cats"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    const OVERLAY_URL = "overlay.json";
+    const params = new URLSearchParams(location.search);
+    // API key and basemap (MapTiler Cloud map id or style URL): ?key= / ?style= → config.js
+    const key = (params.get("key") || window.FOSS4G_MAPTILER_KEY || "").trim();
+    const CLOUD_STYLE = (params.get("style") || window.FOSS4G_MAPTILER_STYLE || "").trim();
+    const HIGHLIGHT_ID = (params.get("id") || "").trim(); // ?id=dinner → highlight that venue/landmark
+    const CATEGORY_KEY = "foss4g2027:category"; // layer metadata key, see overlay.json "categories"
+    const LAYERS_3D = ["building-3d"]; // landmark buildings are coloured by id inside it (style.json)
+    // "Terrain" switches the 3D terrain and the hillshade together. The 3D terrain uses a copy of the
+    // hillshade's DEM source ("terrain" in style.json) – MapLibre renders better with separate sources.
+    const DEM_SOURCE = "terrain", DEM_3D = "terrain-3d";
+    // Viewer settings: overlay.json "viewer" (any section/key left out falls back to these)
+    const VIEWER_DEFAULTS = {
+      title: "FOSS4G 2027 Bristol",
+      start: { center: [-2.602219, 51.452626], zoom: 15.5, bearing: 0, pitch: 55, buildings3d: true, terrain: true },
+      limits: { minZoom: 10, maxZoom: 19, maxPitch: 60 }, // + optional maxBounds [[w, s], [e, n]]
+      terrain: { exaggeration: 1 },
+      panel: { collapsedBelowWidth: 600 },
+      locate: { radiusKm: 20 },
+      highlight: { zoom: 17 },
+    };
+    let viewer = VIEWER_DEFAULTS;
+    const mergeViewer = (v = {}) => Object.fromEntries(Object.entries(VIEWER_DEFAULTS).map(([k, d]) =>
+      [k, d && typeof d === "object" && !Array.isArray(d) ? { ...d, ...(v[k] || {}) } : (v[k] ?? d)]));
+    let categories = []; // filled from overlay.json
+    let groupOptions = {}; // overlay.json "groups": fold state per group
+    // Inside an iframe (conference website): page scroll / one-finger swipe must not move the map
+    const EMBEDDED = window.self !== window.top;
+
+    // Basemap from MapTiler Cloud (map id or style URL, see config.js); conference data from
+    // overlay.json is merged on top. A style URL may use the {key} placeholder for the API key.
+
+    async function getJSON(url) {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`Cannot load ${url}: ${res.status}`);
+      return res.text();
+    }
+
+    async function loadStyle(key) {
+      const baseUrl = CLOUD_STYLE.startsWith("http") ? CLOUD_STYLE
+        : `https://api.maptiler.com/maps/${encodeURIComponent(CLOUD_STYLE)}/style.json?key=${key}`;
+      const styleText = await getJSON(baseUrl);
+      const style = JSON.parse(styleText.replaceAll("{key}", key));
+      const overlay = JSON.parse(await getJSON(OVERLAY_URL));
+      categories = overlay.categories || [];
+      groupOptions = overlay.groups || {};
+      viewer = mergeViewer(overlay.viewer);
+      if (style.sources[DEM_SOURCE]) style.sources[DEM_3D] = { ...style.sources[DEM_SOURCE] };
+      return mergeOverlay(style, overlay);
+    }
+
+    // POI icons: own SVG stickers in icons/ (listed in icons/icons.json), rasterised once at
+    // 2-3x and handed to the map whenever a style asks for an image it doesn't have.
+    const ICON_DIR = "icons/";
+    const ICON_RATIO = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
+
+    async function loadIcons() {
+      const names = JSON.parse(await getJSON(ICON_DIR + "icons.json"));
+      const entries = await Promise.all(names.map(async (name) => {
+        const img = new Image();
+        img.src = `${ICON_DIR}${name}.svg`;
+        await img.decode();
+        const w = Math.round(img.naturalWidth * ICON_RATIO);
+        const h = Math.round(img.naturalHeight * ICON_RATIO);
+        const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        return [name, ctx.getImageData(0, 0, w, h)];
+      }));
+      return new Map(entries);
+    }
+
+    // Footprint layers (fill/line/extrusion) go below the 3D buildings (flat layers drawn after an
+    // extrusion would paint over it) – or below the labels if there is no 3D layer; the rest on top.
+    function mergeOverlay(style, overlay) {
+      for (const [id, src] of Object.entries(overlay.sources || {})) {
+        if (typeof src.data === "string") src.data = new URL(src.data, location.href).href;
+        style.sources[id] = src;
+      }
+      const first3d = style.layers.findIndex((l) => l.type === "fill-extrusion");
+      const firstLabel = first3d >= 0 ? first3d : style.layers.findIndex((l) => l.type === "symbol");
+      const below = [], above = [];
+      for (const l of overlay.layers || []) {
+        (["fill", "line", "fill-extrusion"].includes(l.type) ? below : above).push(l);
+      }
+      const at = firstLabel < 0 ? style.layers.length : firstLabel;
+      style.layers.splice(at, 0, ...below);
+      style.layers.push(...above);
+      return style;
+    }
+
+    async function start(key) {
+      maptilersdk.config.apiKey = key;
+      maptilersdk.config.telemetry = false;
+
+      const [style, icons] = await Promise.all([loadStyle(key), loadIcons()]);
+      const { center, zoom, bearing, pitch } = viewer.start;
+      const START_VIEW = { center, zoom, bearing, pitch };
+
+      // Foldable menu: title row toggles the rest; starts folded on narrow screens (phones)
+      const panelEl = document.getElementById("panel");
+      const panelToggle = document.getElementById("panel-toggle");
+      document.getElementById("panel-title").textContent = viewer.title;
+      document.title = viewer.title;
+      const setCollapsed = (c) => {
+        panelEl.classList.toggle("collapsed", c);
+        panelToggle.setAttribute("aria-expanded", String(!c));
+      };
+      setCollapsed(window.innerWidth < viewer.panel.collapsedBelowWidth);
+      panelToggle.onclick = () => setCollapsed(!panelEl.classList.contains("collapsed"));
+      const map = new maptilersdk.Map({
+        container: "map",
+        style,
+        ...START_VIEW,           // a #zoom/lat/lng/bearing/pitch URL hash wins over this
+        ...viewer.limits,        // minZoom 10: Bristol only · maxZoom 19 · maxPitch 60 (steeper loads far-off tiles)
+        cooperativeGestures: EMBEDDED, // Ctrl/⌘+scroll, two-finger pan when embedded
+        hash: true,              // keeps the view across reloads
+        navigationControl: true,
+        geolocateControl: false, // replaced by the panel's "My location" (navigator.geolocation)
+        fullscreenControl: true,
+        terrainControl: false,   // replaced by the panel's "Terrain" (uses the style's DEM, see DEM_3D)
+        scaleControl: true,
+      });
+
+      // In fullscreen the map is all there is, so normal gestures again
+      if (EMBEDDED) {
+        document.addEventListener("fullscreenchange", () => {
+          if (document.fullscreenElement) map.cooperativeGestures.disable();
+          else map.cooperativeGestures.enable();
+        });
+      }
+      map.on("styleimagemissing", (e) => {
+        const img = icons.get(e.id);
+        if (img && !map.hasImage(e.id)) map.addImage(e.id, img, { pixelRatio: ICON_RATIO });
+      });
+
+      const state = { b3d: viewer.start.buildings3d, terrain: viewer.start.terrain, cats: {} };
+      map.on("load", applyToggles);
+
+      // One button per category from overlay.json, in foldable groups (overlay.json "groups": {name: {open}})
+      const catsEl = document.getElementById("cats");
+      let group = null;
+      let box = catsEl;
+      for (const cat of categories) {
+        if (cat.group && cat.group !== group) {
+          group = cat.group;
+          box = document.createElement("details");
+          box.open = (groupOptions[group] || {}).open !== false;
+          box.innerHTML = `<summary><span></span><span class="count"></span></summary>`;
+          box.querySelector("span").textContent = group;
+          catsEl.appendChild(box);
+        }
+        state.cats[cat.id] = cat.visible !== false;
+        const btn = document.createElement("button");
+        btn.dataset.cat = cat.id;
+        btn.innerHTML = `<img src="${ICON_DIR}${cat.icon}.svg" alt=""><span></span>`;
+        btn.querySelector("span").textContent = cat.label;
+        btn.onclick = () => {
+          state.cats[cat.id] = !state.cats[cat.id];
+          applyToggles();
+        };
+        box.appendChild(btn);
+      }
+
+      // Visibility = category switch AND (for 3D layers) the 3D switch AND (hillshade) the Terrain switch
+      function applyToggles() {
+        for (const layer of map.getStyle().layers) {
+          const cat = layer.metadata && layer.metadata[CATEGORY_KEY];
+          const is3d = LAYERS_3D.includes(layer.id);
+          const isHillshade = layer.id === "hillshade";
+          if (!cat && !is3d && !isHillshade) continue;
+          const on = (!cat || state.cats[cat] !== false) && (!is3d || state.b3d) && (!isHillshade || state.terrain);
+          map.setLayoutProperty(layer.id, "visibility", on ? "visible" : "none");
+        }
+        const terrain = state.terrain && map.getSource(DEM_3D) ? { source: DEM_3D, exaggeration: viewer.terrain.exaggeration } : null;
+        if (!!map.getTerrain() !== !!terrain) map.setTerrain(terrain);
+        document.getElementById("terrain").setAttribute("aria-pressed", !!state.terrain);
+        document.getElementById("b3d").setAttribute("aria-pressed", state.b3d);
+        for (const btn of catsEl.querySelectorAll("button")) btn.setAttribute("aria-pressed", state.cats[btn.dataset.cat] !== false);
+        for (const d of catsEl.querySelectorAll("details")) { // "2/6" so a folded group still shows what is on
+          const btns = [...d.querySelectorAll("button")];
+          const on = btns.filter((b) => state.cats[b.dataset.cat] !== false).length;
+          d.querySelector(".count").textContent = `${on}/${btns.length}`;
+        }
+      }
+
+      // Venue popups: name, category + time, description, address, link (built as DOM, no innerHTML)
+      const VENUE_LAYERS = categories.filter((c) => c.id.startsWith("venue-")).map((c) => c.id);
+      const catLabel = Object.fromEntries(categories.map((c) => [c.id, c.label]));
+      function venuePopup(p) {
+        const box = document.createElement("div");
+        box.className = "venue-popup";
+        const add = (tag, text, cls) => {
+          if (!text) return null;
+          const el = box.appendChild(document.createElement(tag));
+          el.textContent = text;
+          if (cls) el.className = cls;
+          return el;
+        };
+        add("b", p.name);
+        add("div", [catLabel[`venue-${p.category}`], p.when].filter(Boolean).join(" · "), "meta");
+        add("p", p.description);
+        add("p", p.address);
+        if (p.url) {
+          const a = add("a", "More info");
+          a.href = p.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+        }
+        return box;
+      }
+      const openVenuePopup = (lngLat, props) => new maptilersdk.Popup({ offset: [0, -34], maxWidth: "260px" })
+        .setLngLat(lngLat).setDOMContent(venuePopup(props)).addTo(map);
+      for (const id of VENUE_LAYERS) {
+        map.on("click", id, (e) => openVenuePopup(e.features[0].geometry.coordinates, e.features[0].properties));
+        map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
+        map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
+      }
+
+      // Links from the conference website: ?id=<venue or landmark id> (venues.geojson, then
+      // landmarks.geojson). Centres the map there, opens the popup and pulses a ring until it closes.
+      const hl = { data: null, frame: null };
+      const NO_FEATURES = { type: "FeatureCollection", features: [] };
+
+      function ensureHighlightLayers() {
+        if (map.getSource("highlight")) return;
+        map.addSource("highlight", { type: "geojson", data: hl.data || NO_FEATURES });
+        const before = VENUE_LAYERS.find((id) => map.getLayer(id)); // ring under the venue pins
+        map.addLayer({ id: "highlight-ring", type: "circle", source: "highlight", paint: {
+          "circle-radius": 16, "circle-color": "rgba(221, 27, 151, 0.12)",
+          "circle-stroke-color": "#dd1b97", "circle-stroke-width": 3,
+          "circle-pitch-alignment": "map",
+        } }, before);
+      }
+
+      function pulse(t0) { // ring grows and fades on a 1.6 s loop
+        if (!hl.data || !map.getLayer("highlight-ring")) return;
+        const k = ((performance.now() - t0) % 1600) / 1600;
+        map.setPaintProperty("highlight-ring", "circle-radius", 14 + 18 * k);
+        map.setPaintProperty("highlight-ring", "circle-stroke-opacity", 1 - 0.8 * k);
+        hl.frame = requestAnimationFrame(() => pulse(t0));
+      }
+
+      function clearHighlight() {
+        hl.data = null;
+        if (hl.frame) cancelAnimationFrame(hl.frame);
+        if (map.getSource("highlight")) map.getSource("highlight").setData(NO_FEATURES);
+      }
+
+      async function findById(id) {
+        const style = map.getStyle();
+        const venueSources = style.layers.filter((l) => VENUE_LAYERS.includes(l.id)).map((l) => l.source);
+        const geojson = Object.keys(style.sources).filter((s) => style.sources[s].type === "geojson");
+        const order = [...new Set([...venueSources, ...geojson])]; // venues first, then landmarks
+        const want = id.toLowerCase();
+        for (const src of order) {
+          const data = style.sources[src].data;
+          const fc = typeof data === "string" ? JSON.parse(await getJSON(data)) : data;
+          const hits = (fc.features || []).filter((f) => String((f.properties || {}).id).toLowerCase() === want);
+          const point = hits.find((f) => f.geometry && f.geometry.type === "Point");
+          if (point) return { feature: point, source: src, isVenue: venueSources.includes(src) };
+        }
+        return null;
+      }
+
+      async function highlight(id) {
+        const msg = document.getElementById("idmsg");
+        let hit = null;
+        try { hit = await findById(id); } catch (err) { console.warn(err); }
+        if (!hit) {
+          msg.textContent = `Location "${id}" not found.`;
+          setTimeout(() => (msg.textContent = ""), 8000);
+          return;
+        }
+        const { feature: f, isVenue } = hit;
+        const p = f.properties;
+        const lngLat = f.geometry.coordinates;
+        // make sure its category is visible (venue-<category>, or the layer's category for landmarks)
+        const cat = isVenue ? `venue-${p.category}`
+          : (map.getStyle().layers.find((l) => l.source === hit.source && l.metadata && l.metadata[CATEGORY_KEY]) || {}).metadata?.[CATEGORY_KEY];
+        if (cat && state.cats[cat] === false) { state.cats[cat] = true; applyToggles(); }
+        map.jumpTo({ center: lngLat, zoom: Math.max(viewer.highlight.zoom, Math.min(map.getZoom(), 18)) });
+        hl.data = { type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: lngLat }, properties: {} }] };
+        ensureHighlightLayers();
+        map.getSource("highlight").setData(hl.data);
+        pulse(performance.now());
+        let popup;
+        if (isVenue) {
+          popup = openVenuePopup(lngLat, p);
+        } else {
+          const box = document.createElement("div");
+          box.className = "venue-popup";
+          box.appendChild(document.createElement("b")).textContent = p.name || id;
+          box.appendChild(document.createElement("div")).textContent = catLabel[cat] || "";
+          box.lastChild.className = "meta";
+          popup = new maptilersdk.Popup({ offset: 16, maxWidth: "260px" }).setLngLat(lngLat).setDOMContent(box).addTo(map);
+        }
+        popup.on("close", clearHighlight);
+      }
+      if (HIGHLIGHT_ID) map.on("load", () => highlight(HIGHLIGHT_ID));
+
+      document.getElementById("terrain").onclick = () => {
+        state.terrain = !state.terrain;
+        applyToggles();
+        if (state.terrain && map.getPitch() < 30) map.easeTo({ pitch: viewer.start.pitch || 55 });
+      };
+      document.getElementById("b3d").onclick = () => {
+        state.b3d = !state.b3d;
+        applyToggles();
+        if (state.b3d && map.getPitch() < 30) map.easeTo({ pitch: viewer.start.pitch || 55, zoom: Math.max(map.getZoom(), 15.5) });
+        if (!state.b3d) map.easeTo({ pitch: 0 });
+      };
+
+      // ---------------------------------------------------------------- my location
+      // Browser Geolocation API: watchPosition while the button is on. Dot + accuracy circle
+      // in the palette; the map only moves there when the visitor is in/near Bristol.
+      const LOCATE_RADIUS_KM = viewer.locate.radiusKm; // farther from START_VIEW.center = "not in Bristol"
+      const locBtn = document.getElementById("locate");
+      const locMsg = document.getElementById("locmsg");
+      const me = { watch: null, data: null, centred: false };
+
+      function ensureMeLayers() {
+        if (map.getSource("me")) return;
+        map.addSource("me", { type: "geojson", data: me.data || { type: "FeatureCollection", features: [] } });
+        map.addLayer({ id: "me-accuracy", type: "circle", source: "me", paint: {
+          // accuracy (m) → pixels: m / (156543.03 · cos(lat) / 2^zoom)
+          "circle-radius": ["interpolate", ["exponential", 2], ["zoom"],
+            0, ["/", ["get", "accuracy"], ["get", "mpp0"]],
+            22, ["/", ["*", ["get", "accuracy"], 4194304], ["get", "mpp0"]]],
+          "circle-color": "#66caaa", "circle-opacity": 0.18,
+          "circle-stroke-color": "#4a827c", "circle-stroke-width": 1, "circle-stroke-opacity": 0.5,
+          "circle-pitch-alignment": "map",
+        } });
+        map.addLayer({ id: "me-dot", type: "circle", source: "me", paint: {
+          "circle-radius": 7, "circle-color": "#fae339",
+          "circle-stroke-color": "#38132e", "circle-stroke-width": 3,
+        } });
+      }
+
+      function kmFromBristol([lng, lat]) {
+        const [lng0, lat0] = START_VIEW.center, r = Math.PI / 180;
+        const h = Math.sin((lat - lat0) * r / 2) ** 2
+          + Math.cos(lat * r) * Math.cos(lat0 * r) * Math.sin((lng - lng0) * r / 2) ** 2;
+        return 12742 * Math.asin(Math.sqrt(h));
+      }
+
+      function showMe(pos) {
+        const lngLat = [pos.coords.longitude, pos.coords.latitude];
+        me.data = { type: "FeatureCollection", features: [{ type: "Feature",
+          geometry: { type: "Point", coordinates: lngLat },
+          properties: { accuracy: pos.coords.accuracy || 0, mpp0: 156543.03 * Math.cos(lngLat[1] * Math.PI / 180) } }] };
+        ensureMeLayers();
+        map.getSource("me").setData(me.data);
+        const dist = kmFromBristol(lngLat);
+        if (dist > LOCATE_RADIUS_KM) {
+          locMsg.textContent = `You're about ${Math.round(dist)} km from Bristol, so the map stays here.`;
+          return;
+        }
+        locMsg.textContent = "";
+        if (!me.centred) { // first fix: go there once, then just move the dot
+          me.centred = true;
+          map.easeTo({ center: lngLat, zoom: Math.max(map.getZoom(), 16) });
+        }
+      }
+
+      function locateError(err) {
+        locMsg.textContent = err.code === err.PERMISSION_DENIED ? "Location access is off for this page."
+          : err.code === err.TIMEOUT ? "Finding your location took too long – try again."
+          : "Your location isn't available right now.";
+        stopLocate(false);
+      }
+
+      function startLocate() {
+        if (!window.isSecureContext || !("geolocation" in navigator)) {
+          locMsg.textContent = "Your location isn't available in this browser.";
+          return;
+        }
+        locMsg.textContent = "Finding your location…";
+        locBtn.setAttribute("aria-pressed", "true");
+        me.centred = false;
+        me.watch = navigator.geolocation.watchPosition(showMe, locateError,
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+      }
+
+      function stopLocate(clearMsg = true) {
+        if (me.watch !== null) navigator.geolocation.clearWatch(me.watch);
+        me.watch = null;
+        me.data = null;
+        if (map.getSource("me")) map.getSource("me").setData({ type: "FeatureCollection", features: [] });
+        locBtn.setAttribute("aria-pressed", "false");
+        if (clearMsg) locMsg.textContent = "";
+      }
+
+      locBtn.onclick = () => (me.watch === null ? startLocate() : stopLocate());
+    }
+
+    // Startup last, so every const/function above is initialised before start() runs
+    if (!key || !CLOUD_STYLE) {
+      document.body.innerHTML = `<div style="max-width:30em;margin:15vh auto;padding:16px 20px;
+        border:2px solid #38132e;box-shadow:4px 4px 0 #38132e;background:#fffdf5">
+        <b>Map not configured</b><p>Set the MapTiler API key and basemap in <code>config.js</code>.</p></div>`;
+    } else {
+      start(key);
+    }
+  </script>
+</body>
+</html>

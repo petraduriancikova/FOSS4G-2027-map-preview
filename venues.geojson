@@ -1,0 +1,145 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.5978,
+          51.4503
+        ]
+      },
+      "properties": {
+        "id": "talks-main",
+        "category": "talks",
+        "name": "Main venue (sample)",
+        "when": "Wed–Fri",
+        "description": "Keynotes and presentation tracks.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.6005,
+          51.459
+        ]
+      },
+      "properties": {
+        "id": "workshops",
+        "category": "workshop",
+        "name": "Workshop venue (sample)",
+        "when": "Mon–Tue",
+        "description": "Hands-on workshops.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.5822,
+          51.4494
+        ]
+      },
+      "properties": {
+        "id": "code-sprint",
+        "category": "sprint",
+        "name": "Code sprint venue (sample)",
+        "when": "Sat",
+        "description": "Community code sprint.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.5985,
+          51.4472
+        ]
+      },
+      "properties": {
+        "id": "icebreaker",
+        "category": "social",
+        "name": "Icebreaker (sample)",
+        "when": "Tue evening",
+        "description": "Welcome drinks.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.5932,
+          51.4521
+        ]
+      },
+      "properties": {
+        "id": "dinner",
+        "category": "social",
+        "name": "Conference dinner (sample)",
+        "when": "Thu evening",
+        "description": "Conference dinner.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.5912,
+          51.4537
+        ]
+      },
+      "properties": {
+        "id": "hotel-a",
+        "category": "stay",
+        "name": "Conference hotel A (sample)",
+        "when": null,
+        "description": "Partner hotel.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.5948,
+          51.4559
+        ]
+      },
+      "properties": {
+        "id": "hotel-b",
+        "category": "stay",
+        "name": "Conference hotel B (sample)",
+        "when": null,
+        "description": "Partner hotel.",
+        "address": null,
+        "url": null,
+        "sample": true
+      }
+    }
+  ]
+}
