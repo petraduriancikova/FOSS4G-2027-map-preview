@@ -1,6 +1,6 @@
 # FOSS4G 2027 Bristol – basemap prototype
 
-Preview for review in [osgeouk/foss4g-2027#21](https://github.com/osgeouk/foss4g-2027/issues/21) — live at [https://petraduriancikova.github.io/foss4g-2027-map-preview/].
+Preview for review in [osgeouk/foss4g-2027#21](https://github.com/osgeouk/foss4g-2027/issues/21) — live at https://petraduriancikova.github.io/foss4g-2027-map-preview/.
 
 Basemap for the FOSS4G 2027 conference, colours based on the conference logo palette.
 
